@@ -1,0 +1,2 @@
+# askgneAI
+ask genai

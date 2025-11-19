@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Ask Appadi — AI Test Assistant</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+
+  <style>
+    /* ========== Theme & layout ========== */
+    :root{
+      --bg-1:#0f2027; --bg-2:#203a43; --bg-3:#2c5364;
+      --card:#11131a; --muted:#9fb0bd; --accent:#00ffd5; --accent-dark:#00c9aa;
+      --border:#263238; --glass: rgba(255,255,255,0.03);
+    }
+    body.light { --bg-1:#f6f8fb; --bg-2:#ffffff; --bg-3:#eef4ff; --card:#ffffff; --muted:#6b7280; --accent:#0077ff; --accent-dark:#005fcc; --border:#e6edf8; --glass: rgba(0,0,0,0.03); color:#111; }
+    body { margin:0; font-family: "Segoe UI", Roboto, Arial; background: linear-gradient(90deg,var(--bg-1),var(--bg-2),var(--bg-3)); color: #e6eef3; min-height:100vh; }
+    .wrap { max-width:1400px; margin:28px auto; padding:20px; display:grid; grid-template-columns: 380px 1fr 420px; gap:20px; align-items:start; }
+    /* Mobile single column */
+    @media (max-width: 1000px){ .wrap{grid-template-columns:1fr; padding:12px;} .right-panel{order:3;} .center-panel{order:2} .left-panel{order:1} }
+
+    /* ========== LEFT (branding + quick controls) ========== */
+    .left-panel { background:var(--card); border-radius:12px; padding:18px; border:1px solid var(--border); min-height:380px; }
+    .brand { text-align:center; margin-bottom:14px; }
+    .logo { width:72px; height:72px; border-radius:50%; margin:0 auto; background:var(--accent); display:flex; align-items:center; justify-content:center; font-size:32px; color:#000; font-weight:700; }
+    h1.brand-title { margin-top:10px; margin-bottom:4px; font-size:20px; color:var(--accent); }
+    p.brand-sub { margin:0; color:var(--muted); font-size:13px; }
+
+    label.field { display:block; margin-top:12px; font-weight:600; color:inherit; }
+    select.form, textarea.form, input[type="text"].form, .file-input { width:100%; margin-top:6px; padding:10px 12px; border-radius:8px; background:#0f1620; color:inherit; border:1px solid var(--border); box-shadow: none; }
+    textarea.form { min-height:120px; resize:vertical; }
+    .small-muted{ color:var(--muted); font-size:13px; margin-top:4px; }
+
+    .btn { display:inline-block; padding:10px 14px; border-radius:8px; border:none; cursor:pointer; font-weight:700; }
+    .btn-primary { background:var(--accent); color:#000; }
+    .btn-ghost { background:transparent; color:var(--accent); border:1px solid rgba(255,255,255,0.04); }
+    .btn-ajax { background:#ffd36b; color:#111; }
+
+    .left-footer { margin-top:18px; display:flex; gap:8px; }
+
+    /* ========== CENTER (main chat) ========== */
+    .center-panel { background:var(--card); border-radius:12px; padding:18px; border:1px solid var(--border); min-height:520px; display:flex; flex-direction:column; gap:12px; }
+    .center-header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .char-count { color:var(--muted); font-size:13px; }
+
+    .response-box { background:#071018; min-height:220px; padding:14px; border-radius:10px; color:var(--accent); white-space:pre-wrap; overflow:auto; border:1px solid rgba(255,255,255,0.02); }
+    .center-actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+
+    /* Control row below form */
+    .control-row { display:flex; gap:10px; align-items:center; margin-top:6px; }
+
+    /* ========== RIGHT (collapsible advanced panel) ========== */
+    .right-panel { background:var(--card); border-radius:12px; padding:18px; border:1px solid var(--border); min-height:520px; position:relative; transition: transform 0.25s ease; }
+    .panel-title { display:flex; align-items:center; justify-content:space-between; }
+    .collapsible { margin-top:12px; overflow:auto; max-height:70vh; padding-right:6px; }
+
+    .card { background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(0,0,0,0.02)); padding:12px; border-radius:8px; border:1px solid rgba(255,255,255,0.02); margin-bottom:12px; }
+    .card h4 { margin:0 0 8px 0; }
+    .grid-2 { display:grid; grid-template-columns: 1fr 1fr; gap:8px; }
+
+    .checkbox-row { display:flex; gap:8px; flex-wrap:wrap; }
+    .checkbox-row label { display:flex; gap:6px; align-items:center; cursor:pointer; margin-right:8px; color:var(--muted); font-size:14px; }
+    .toggle { display:inline-flex; align-items:center; gap:8px; }
+
+    .muted-note { font-size:13px; color:var(--muted); margin-top:6px; }
+
+    /* small helpers */
+    .pill { padding:6px 10px; border-radius:999px; background:rgba(255,255,255,0.02); color:var(--muted); font-size:13px; display:inline-block; }
+    .hr { height:1px; background:var(--border); margin:10px 0; border-radius:2px; }
+
+  </style>
+</head>
+<body>
+
+  <div style="max-width:1400px; margin:18px auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:10px;">
+      <div style="display:flex; align-items:center; gap:12px;">
+        <div style="width:54px; height:54px; border-radius:12px; background:var(--accent); display:flex; align-items:center; justify-content:center; color:#000; font-weight:800; font-size:26px;">🤖</div>
+        <div>
+          <div style="font-weight:800; color:var(--accent); font-size:18px;">Ask Appadi</div>
+          <div style="font-size:13px; color:var(--muted);">AI Test-case & Automation Assistant</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; align-items:center;">
+        <div class="pill">Models: <strong style="margin-left:8px;"><%= models.length %></strong></div>
+        <button id="advancedToggle" class="btn btn-ghost">⚙ Advanced Options</button>
+      </div>
+    </div>
+
+    <div class="wrap">
+
+      <!-- LEFT: Quick form -->
+      <div class="left-panel">
+        <div class="brand">
+          <div class="logo">🤖</div>
+          <h1 class="brand-title">Ask Appadi</h1>
+          <p class="brand-sub">Generate testcases, frameworks, and CI-ready artifacts</p>
+        </div>
+
+        <form id="mainForm" action="/query" method="POST" enctype="multipart/form-data">
+          <!-- model & task -->
+          <label class="field">Model</label>
+          <select name="model" class="form" id="modelSelect">
+            <% models.forEach(m=>{ %>
+              <option value="<%= m %>" <%= m===currentModel ? 'selected' : '' %>><%= m %></option>
+            <% }) %>
+          </select>
+
+          <label class="field">Task</label>
+          <select name="task" class="form" id="taskSelect">
+            <option value="generate_testcase">Generate Test Cases</option>
+            <option value="generate_code">Generate Code</option>
+            <option value="generate_framework_selenium">Selenium Framework</option>
+            <option value="generate_framework_cucumber">Cucumber Framework</option>
+            <option value="generate_api">Generate API Spec</option>
+          </select>
+
+          <label class="field">Prompt</label>
+          <textarea name="prompt" id="prompt" class="form" placeholder="Describe the app, feature, or provide scripts/files..."></textarea>
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px;">
+            <div class="small-muted">Max 5000 chars</div>
+            <div class="char-count small-muted" id="charCount">0</div>
+          </div>
+
+          <label class="field" style="margin-top:12px;">Attach input files</label>
+          <input name="inputFiles" id="inputFiles" class="file-input" type="file" multiple />
+
+          <div style="display:flex; gap:10px; margin-top:12px;">
+            <label style="display:flex; gap:8px; align-items:center; cursor:pointer;"><input type="checkbox" name="readFromLocation" id="readFromLocation" /> Read from file location</label>
+            <label style="display:flex; gap:8px; align-items:center; cursor:pointer;"><input type="checkbox" id="ctrlSend" /> Ctrl+Enter to send</label>
+          </div>
+
+          <div class="left-footer">
+            <button type="submit" class="btn btn-primary">Submit</button>
+            <button type="button" id="ajaxRun" class="btn btn-ajax">Run (fast)</button>
+            <a href="/download-output" class="btn btn-ghost" style="text-decoration:none;">⬇ Download</a>
+          </div>
+        </form>
+      </div>
+
+      <!-- CENTER: Response / chat area -->
+      <div class="center-panel">
+        <div class="center-header">
+          <div>
+            <div style="font-weight:700; font-size:18px;">Latest Result</div>
+            <div class="muted-note">The output from the model will be shown here. You can also download the generated file.</div>
+          </div>
+          <div class="pill">Current Model: <strong style="margin-left:8px;"><%= currentModel %></strong></div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div style="font-weight:700;">Response</div>
+            <div class="small-muted">Live / Polled</div>
+          </div>
+
+          <!-- Where server-rendered response will appear -->
+          <% if (response && response.length > 0) { %>
+            <div class="response-box"><%= response %></div>
+          <% } else { %>
+            <div class="response-box" id="liveResponse">No output yet. Use Submit or Run (fast).</div>
+          <% } %>
+
+          <div class="control-row">
+            <div class="small-muted">Output format:</div>
+            <select id="previewFormat" class="form" style="width:160px;">
+              <option value="text">Text</option>
+              <option value="markdown">Markdown</option>
+              <option value="json">JSON</option>
+            </select>
+
+            <div style="margin-left:auto; display:flex; gap:8px;">
+              <button id="clearLocalHistory" class="btn btn-ghost">Clear Local</button>
+              <form action="/clear-history" method="POST" style="display:inline;">
+                <button class="btn btn-ghost" type="submit">Clear Server History</button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div style="font-weight:700; margin-bottom:8px;">Conversation / History (local)</div>
+          <div id="historyList" style="max-height:220px; overflow:auto;">
+            <% if (history && history.length>0) { %>
+              <% history.forEach(h=>{ %>
+                <div style="padding:10px; border-bottom:1px solid var(--border);">
+                  <div style="font-weight:600;"><%= h.model %> • <small style="color:var(--muted)"><%= h.timestamp %></small></div>
+                  <div style="margin-top:6px;"><strong>Prompt:</strong> <%= h.prompt.length>120 ? h.prompt.substring(0,120)+'...' : h.prompt %></div>
+                </div>
+              <% }) %>
+            <% } else { %>
+              <div style="color:var(--muted)">No history yet.</div>
+            <% } %>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- RIGHT: Collapsible advanced panel (OPEN by default) -->
+      <div class="right-panel" id="advancedPanel" aria-expanded="true">
+        <div class="panel-title">
+          <div>
+            <div style="font-weight:800; font-size:16px;">Advanced Generation Parameters</div>
+            <div class="muted-note">Adjust model behavior, choose framework, test types, and CI integrations.</div>
+          </div>
+          <div>
+            <button id="panelClose" class="btn btn-ghost">Collapse</button>
+          </div>
+        </div>
+
+        <div class="collapsible" id="advancedContents">
+          <!-- Framework -->
+          <div class="card">
+            <h4>Framework</h4>
+            <select id="frameworkSelect" class="form">
+              <option value="selenium-java">Selenium + Java</option>
+              <option value="selenium-python">Selenium + Python</option>
+              <option value="playwright-js">Playwright (JS)</option>
+              <option value="playwright-python">Playwright (Python)</option>
+              <option value="cypress">Cypress</option>
+              <option value="robotframework">Robot Framework</option>
+              <option value="webdriverio">WebdriverIO</option>
+              <option value="katalon">Katalon</option>
+              <option value="api-only">API Only (Postman/Newman)</option>
+              <option value="other">Other (specify below)</option>
+            </select>
+
+            <div style="margin-top:8px;">
+              <input id="frameworkOther" type="text" class="form" placeholder="If 'Other', specify here (optional)"/>
+            </div>
+          </div>
+
+          <!-- Test Types -->
+          <div class="card">
+            <h4>Test Case Types</h4>
+            <div class="checkbox-row" id="testTypes">
+              <label><input type="checkbox" name="testTypes" value="business" /> Business</label>
+              <label><input type="checkbox" name="testTypes" value="functional" /> Functional</label>
+              <label><input type="checkbox" name="testTypes" value="integration" /> Integration</label>
+              <label><input type="checkbox" name="testTypes" value="system" /> System</label>
+              <label><input type="checkbox" name="testTypes" value="regression" /> Regression</label>
+              <label><input type="checkbox" name="testTypes" value="smoke" /> Smoke</label>
+              <label><input type="checkbox" name="testTypes" value="performance" /> Performance</label>
+            </div>
+            <div class="muted-note">Pick one or more types to tailor the generated cases.</div>
+          </div>
+
+          <!-- CI/CD -->
+          <div class="card">
+            <h4>CI / CD Integrations</h4>
+            <div class="checkbox-row" id="ciCd">
+              <label><input type="checkbox" value="jenkins" /> Jenkins</label>
+              <label><input type="checkbox" value="azure" /> Azure DevOps</label>
+              <label><input type="checkbox" value="github" /> GitHub Actions</label>
+              <label><input type="checkbox" value="gitlab" /> GitLab CI</label>
+              <label><input type="checkbox" value="bitbucket" /> Bitbucket Pipelines</label>
+              <label><input type="checkbox" value="teamcity" /> TeamCity</label>
+            </div>
+            <div style="margin-top:8px;">
+              <input id="ciOther" type="text" class="form" placeholder="Other CI/CD (optional)" />
+            </div>
+          </div>
+
+          <!-- Advanced toggles + output -->
+          <div class="card">
+            <h4>Advanced Options</h4>
+
+            <div class="grid-2">
+              <div>
+                <label class="small-muted">Complexity</label>
+                <select id="complexity" class="form">
+                  <option value="basic">Basic</option>
+                  <option value="medium" selected>Medium</option>
+                  <option value="detailed">Detailed</option>
+                </select>
+              </div>
+              <div>
+                <label class="small-muted">Include</label>
+                <select id="includeFormat" class="form">
+                  <option value="text">Text</option>
+                  <option value="json">JSON</option>
+                  <option value="xlsx">Excel</option>
+                  <option value="zip">Test Suite ZIP</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="margin-top:10px; display:flex; gap:10px; flex-wrap:wrap;">
+              <label style="display:flex; gap:6px; align-items:center;"><input type="checkbox" id="includeSampleCode" /> Include sample code snippets</label>
+              <label style="display:flex; gap:6px; align-items:center;"><input type="checkbox" id="includeTestData" /> Include test data</label>
+              <label style="display:flex; gap:6px; align-items:center;"><input type="checkbox" id="includeExpected" /> Include expected results</label>
+            </div>
+
+            <div class="hr"></div>
+
+            <label class="small-muted">System Prompt (optional)</label>
+            <textarea id="systemPrompt" class="form" placeholder="E.g. You are an expert QA engineer that writes concise test cases..."></textarea>
+
+            <div class="muted-note">System prompt helps shape tone & structure of output.</div>
+
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+<script>
+  // -----------------------
+  // Helper UI behaviors
+  // -----------------------
+  const advancedToggle = document.getElementById('advancedToggle');
+  const advancedPanel = document.getElementById('advancedPanel');
+  const panelClose = document.getElementById('panelClose');
+  const advancedContents = document.getElementById('advancedContents');
+
+  // Option A: Open by default (you selected this)
+  advancedPanel.style.transform = 'translateX(0)';
+
+  advancedToggle.addEventListener('click', () => {
+    // toggle expanded / collapsed
+    const expanded = advancedPanel.getAttribute('aria-expanded') === 'true';
+    if (expanded) {
+      // collapse
+      advancedPanel.style.transform = 'translateX(100%)';
+      advancedPanel.setAttribute('aria-expanded','false');
+      panelClose.innerText = 'Expand';
+    } else {
+      advancedPanel.style.transform = 'translateX(0)';
+      advancedPanel.setAttribute('aria-expanded','true');
+      panelClose.innerText = 'Collapse';
+    }
+  });
+
+  panelClose.addEventListener('click', () => advancedToggle.click());
+
+  // Char counter for prompt
+  const prompt = document.getElementById('prompt');
+  const charCount = document.getElementById('charCount');
+  prompt.addEventListener('input', () => charCount.textContent = prompt.value.length);
+
+  // Ctrl+Enter submit
+  const ctrlCheckbox = document.getElementById('ctrlSend');
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey && e.key === 'Enter' && ctrlCheckbox.checked) {
+      document.getElementById('mainForm').submit();
+    }
+  });
+
+  // Clear local history
+  document.getElementById('clearLocalHistory').addEventListener('click', () => {
+    localStorage.removeItem('ask_appadi_history');
+    renderLocalHistory();
+  });
+
+  // Manage local history rendering
+  function addToLocalHistory(entry) {
+    let hx = JSON.parse(localStorage.getItem('ask_appadi_history') || '[]');
+    hx.unshift(entry);
+    if (hx.length > 40) hx = hx.slice(0,40);
+    localStorage.setItem('ask_appadi_history', JSON.stringify(hx));
+    renderLocalHistory();
+  }
+  function renderLocalHistory(){
+    const list = document.getElementById('historyList');
+    const hx = JSON.parse(localStorage.getItem('ask_appadi_history') || '[]');
+    if (!hx || hx.length === 0) {
+      list.innerHTML = '<div style="color:var(--muted)">No history yet.</div>';
+      return;
+    }
+    list.innerHTML = hx.map(h => {
+      const p = h.prompt.length > 140 ? h.prompt.substring(0,140) + '...' : h.prompt;
+      return `<div style="padding:10px; border-bottom:1px solid var(--border);"><div style="font-weight:600;">${h.model} • <small style="color:var(--muted)">${h.ts}</small></div><div style="margin-top:6px;"><strong>Prompt:</strong> ${escapeHtml(p)}</div></div>`;
+    }).join('');
+  }
+  function escapeHtml(s){ return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+  renderLocalHistory();
+
+  // -----------------------
+  // AJAX Run (fast) behavior
+  // -----------------------
+  document.getElementById('ajaxRun').addEventListener('click', async () => {
+    const fd = new FormData(document.getElementById('mainForm'));
+
+    // Add advanced options into FormData as well
+    fd.append('framework', document.getElementById('frameworkSelect').value);
+    fd.append('frameworkOther', document.getElementById('frameworkOther').value || '');
+    // test types
+    const testTypesEls = document.querySelectorAll('#testTypes input[type="checkbox"]');
+    testTypesEls.forEach(el => { if (el.checked) fd.append('testTypes[]', el.value); });
+    // ci/cd
+    const ciEls = document.querySelectorAll('#ciCd input[type="checkbox"]');
+    ciEls.forEach(el => { if (el.checked) fd.append('ciCd[]', el.value); });
+    fd.append('ciOther', document.getElementById('ciOther').value || '');
+    fd.append('complexity', document.getElementById('complexity').value);
+    fd.append('includeFormat', document.getElementById('includeFormat').value);
+    fd.append('includeSampleCode', document.getElementById('includeSampleCode').checked ? '1' : '0');
+    fd.append('includeTestData', document.getElementById('includeTestData').checked ? '1' : '0');
+    fd.append('includeExpected', document.getElementById('includeExpected').checked ? '1' : '0');
+    fd.append('systemPrompt', document.getElementById('systemPrompt').value || '');
+
+    // UI feedback
+    const live = document.getElementById('liveResponse');
+    live.textContent = 'Processing...';
+    // send
+    try {
+      await fetch('/query', { method: 'POST', body: fd });
+    } catch(e){
+      live.textContent = 'Request failed to send: ' + (e.message || e);
+      return;
+    }
+
+    // poll output.txt up to 90 seconds
+    let tries = 0;
+    const interval = setInterval(async () => {
+      tries++;
+      try {
+        const r = await fetch('/output.txt?cache=' + Date.now());
+        if (r.ok) {
+          const text = await r.text();
+          if (text && text.trim().length > 0) {
+            clearInterval(interval);
+            live.textContent = text;
+            // push to local history
+            addToLocalHistory({ model: document.getElementById('modelSelect').value, prompt: document.getElementById('prompt').value, ts: new Date().toLocaleString() });
+          }
+        }
+      } catch(err){
+        // ignore & retry
+      }
+      if (tries > 90) {
+        clearInterval(interval);
+        live.textContent = 'Timeout waiting for model response.';
+      }
+    }, 1000);
+  });
+
+  // -----------------------
+  // small helpers for forms
+  // -----------------------
+  // Collect CI checkboxes values: set value attributes for ciCd inputs so FormData sends meaningful values
+  (function setCiValues(){
+    const ciLabels = document.querySelectorAll('#ciCd label');
+    ciLabels.forEach((lbl,idx)=>{
+      const input = lbl.querySelector('input[type="checkbox"]');
+      if(input) {
+        // set value from text content
+        input.value = lbl.textContent.trim();
+      }
+    });
+    // same for testTypes
+    const ttLabels = document.querySelectorAll('#testTypes label');
+    ttLabels.forEach(lbl=>{
+      const input = lbl.querySelector('input[type="checkbox"]');
+      if(input) input.value = lbl.textContent.trim().toLowerCase();
+    });
+  })();
+
+  // initial quick render of advanced panel open state text
+  document.getElementById('panelClose').innerText = 'Collapse';
+
+</script>
+
+</body>
+</html>
